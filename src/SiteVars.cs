@@ -2,6 +2,7 @@
 
 using Landis.Library.UniversalCohorts;
 using Landis.SpatialModeling;
+using System.Collections.Generic;
 using System.Security.Policy;
 
 namespace Landis.Extension.SocialClimateFire
@@ -23,7 +24,9 @@ namespace Landis.Extension.SocialClimateFire
         private static ISiteVar<SiteCohorts> cohorts;
         private static ISiteVar<double> doubleFineFuels;
         private static ISiteVar<Pool> poolFineFuels;
-        private static ISiteVar<int> specialDeadWood;  // potential snags, specifically
+        private static ISiteVar<double> specialDeadWood;  // persistent snag biomass, in biomass units
+        private static ISiteVar<double> standingDeadWoodFineFuels;
+        private static Dictionary<ISpecies, ISiteVar<double>> standingDeadWoodBySpecies;
         private static ISiteVar<int> biomassKilled;
         private static ISiteVar<double> spreadProbablity;
 
@@ -41,6 +44,8 @@ namespace Landis.Extension.SocialClimateFire
         public static ISiteVar<int> DNBR;
         public static ISiteVar<double> siteLadderFuelBiomass;
         public static ISiteVar<double> siteEWS;
+
+        private static ISiteVar<Dictionary<ISpecies, Dictionary<int, double>>> standingDeadWoodPools;
 
         //---------------------------------------------------------------------
 
@@ -72,7 +77,9 @@ namespace Landis.Extension.SocialClimateFire
             accidentalSuppressionIndex = PlugIn.ModelCore.Landscape.NewSiteVar<int>();
             typeOfIginition = PlugIn.ModelCore.Landscape.NewSiteVar<int>();
             disturbed = PlugIn.ModelCore.Landscape.NewSiteVar<bool>();
-            specialDeadWood = PlugIn.ModelCore.Landscape.NewSiteVar<int>();
+            specialDeadWood = PlugIn.ModelCore.Landscape.NewSiteVar<double>();
+            standingDeadWoodFineFuels = PlugIn.ModelCore.Landscape.NewSiteVar<double>();
+            standingDeadWoodBySpecies = new Dictionary<ISpecies, ISiteVar<double>>();
             biomassKilled = PlugIn.ModelCore.Landscape.NewSiteVar<int>();
             EventID = PlugIn.ModelCore.Landscape.NewSiteVar<int>();
             RxZones = PlugIn.ModelCore.Landscape.NewSiteVar<int>();
@@ -97,18 +104,10 @@ namespace Landis.Extension.SocialClimateFire
             doubleFineFuels = PlugIn.ModelCore.GetSiteVar<double>("Succession.FineFuels");
 
             // RMS:  Fine fuels to connect to NECN (.FineFuels) vs PnET or Biomass Succession (.Litter)
-            if (doubleFineFuels != null)  // NECN
-            {
-                foreach (ActiveSite site in PlugIn.ModelCore.Landscape)
-                    SiteVars.FineFuels[site] = SiteVars.doubleFineFuels[site];
-            }
-            else  // PnET or Biomass Succession
+            if (doubleFineFuels == null)
             {
                 poolFineFuels = PlugIn.ModelCore.GetSiteVar<Pool>("Succession.Litter");
-                foreach (ActiveSite site in PlugIn.ModelCore.Landscape)
-                    SiteVars.FineFuels[site] = SiteVars.poolFineFuels[site].Mass;
             }
-
         }
 
         //---------------------------------------------------------------------
@@ -257,7 +256,7 @@ namespace Landis.Extension.SocialClimateFire
             }
         }
         //---------------------------------------------------------------------
-        public static ISiteVar<int> StandingDeadWood
+        public static ISiteVar<double> StandingDeadWood
         {
             get
             {
@@ -265,12 +264,64 @@ namespace Landis.Extension.SocialClimateFire
             }
         }
 
-        public static ISiteVar<int> BiomassKilled
+        public static Dictionary<ISpecies, ISiteVar<double>> StandingDeadWoodBySpecies
         {
             get
             {
-                return biomassKilled;
+                return standingDeadWoodBySpecies;
             }
+        }
+
+        public static void InitializeStandingDeadWood()
+        {
+            standingDeadWoodBySpecies = new Dictionary<ISpecies, ISiteVar<double>>();
+            standingDeadWoodPools = PlugIn.ModelCore.Landscape.NewSiteVar<Dictionary<ISpecies, Dictionary<int, double>>>();
+
+            foreach (ActiveSite site in PlugIn.ModelCore.Landscape)
+                standingDeadWoodPools[site] = new Dictionary<ISpecies, Dictionary<int, double>>();
+
+            foreach (IDeadWood deadWood in PlugIn.Parameters.StandingDeadWoodList)
+            {
+                if (!standingDeadWoodBySpecies.ContainsKey(deadWood.Species))
+                    standingDeadWoodBySpecies.Add(deadWood.Species,
+                        PlugIn.ModelCore.Landscape.NewSiteVar<double>());
+            }
+        }
+
+        public static ISiteVar<Dictionary<ISpecies, Dictionary<int, double>>> StandingDeadWoodPools
+        {
+            get
+            {
+                return standingDeadWoodPools;
+            }
+        }
+
+        public static void AddStandingDeadWood(ActiveSite site, ISpecies species, int killedAtYear, double biomass)
+        {
+            Dictionary<ISpecies, Dictionary<int, double>> speciesPools;
+            if (standingDeadWoodPools[site] == null)
+            {
+                speciesPools = new Dictionary<ISpecies, Dictionary<int, double>>();
+                standingDeadWoodPools[site] = speciesPools;
+            }
+            else
+            {
+                speciesPools = standingDeadWoodPools[site];
+            }
+
+            Dictionary<int, double> yearPools;
+            if (!speciesPools.TryGetValue(species, out yearPools))
+            {
+                yearPools = new Dictionary<int, double>();
+                speciesPools.Add(species, yearPools);
+            }
+
+            if (yearPools.ContainsKey(killedAtYear))
+                yearPools[killedAtYear] += biomass;
+            else
+                yearPools[killedAtYear] = biomass;
+
+            StandingDeadWood[site] += biomass;
         }
         //---------------------------------------------------------------------
         //public static ISiteVar<ushort> SiteWindSpeed
@@ -300,5 +351,34 @@ namespace Landis.Extension.SocialClimateFire
             }
         }
 
+        public static void AddFineFuels(ActiveSite site, double amount)
+        {
+            standingDeadWoodFineFuels[site] += amount;
+        }
+
+        public static double GetEffectiveFineFuels(ActiveSite site)
+        {
+            double baseFineFuels = 0.0;
+
+            if (doubleFineFuels != null)
+                baseFineFuels = doubleFineFuels[site];
+            else if (poolFineFuels != null)
+                baseFineFuels = poolFineFuels[site].Mass;
+
+            return baseFineFuels + standingDeadWoodFineFuels[site];
+        }
+
+        public static ISiteVar<double> StandingDeadWoodFineFuels
+        {
+            get
+            {
+                return standingDeadWoodFineFuels;
+            }
+        }
+
+        public static void ResetStandingDeadWoodFineFuels(ActiveSite site)
+        {
+            standingDeadWoodFineFuels[site] = 0.0;
+        }
     }
 }

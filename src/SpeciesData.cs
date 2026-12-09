@@ -16,13 +16,14 @@ namespace Landis.Extension.SocialClimateFire
     {
         public static Landis.Library.Parameters.Species.AuxParm<double> AgeDBH;
         public static Landis.Library.Parameters.Species.AuxParm<double> MaximumBarkThickness;
+        public static Landis.Library.Parameters.Species.AuxParm<double> StandingDeadWoodDecompositionRate;
 
         //---------------------------------------------------------------------
         public static void Initialize(IInputParameters parameters)
         {
             AgeDBH          = parameters.AgeDBH;
             MaximumBarkThickness = parameters.MaximumBarkThickness;
-
+            StandingDeadWoodDecompositionRate = parameters.StandingDeadWoodDecompositionRate;
         }
     }
 }

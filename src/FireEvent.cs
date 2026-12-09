@@ -314,7 +314,7 @@ namespace Landis.Extension.SocialClimateFire
             double fineFuelPercent = 0.0;
             try
             {
-                fineFuelPercent = Math.Min(SiteVars.FineFuels[site] / PlugIn.Parameters.MaxFineFuels, 1.0);
+                fineFuelPercent = Math.Min(SiteVars.GetEffectiveFineFuels(site) / PlugIn.Parameters.MaxFineFuels, 1.0);
             }
             catch
             {
@@ -399,6 +399,8 @@ namespace Landis.Extension.SocialClimateFire
             SiteVars.siteEWS[site] = siteEffectiveWindSpeed; 
             SiteVars.siteLadderFuelBiomass[site] = ladderFuelBiomass;
 
+            SiteVars.ResetStandingDeadWoodFineFuels(site);
+
             currentSite = site;
             siteCohortsKilled = Damage(site);
 
@@ -464,9 +466,9 @@ namespace Landis.Extension.SocialClimateFire
                 {
                     if (cohort.Species == deadwood.Species && cohort.Data.Age >= deadwood.MinAge)
                     {
-                        SiteVars.StandingDeadWood[this.currentSite] += cohort.Data.Biomass;
-                        //PlugIn.ModelCore.UI.WriteLine("special dead = {0}, site={1}.", SiteVars.SpecialDeadWood[this.Current_damage_site], this.Current_damage_site);
-
+                        double biomass = cohort.Data.Biomass;
+                        SiteVars.AddStandingDeadWood(this.currentSite, cohort.Species,
+                            PlugIn.ModelCore.CurrentTime, biomass);
                     }
                 }
             }
@@ -498,7 +500,7 @@ namespace Landis.Extension.SocialClimateFire
             double fineFuelPercent_harvest = 1.0;
             try
             {
-                fineFuelPercent = Math.Min(SiteVars.FineFuels[site] / PlugIn.Parameters.MaxFineFuels, 1.0);
+                fineFuelPercent = Math.Min(SiteVars.GetEffectiveFineFuels(site) / PlugIn.Parameters.MaxFineFuels, 1.0);
                 if (SiteVars.HarvestTime != null && SiteVars.HarvestTime[site] > PlugIn.ModelCore.CurrentTime)
                     fineFuelPercent_harvest = (System.Math.Min(1.0, (double)(PlugIn.ModelCore.CurrentTime - SiteVars.HarvestTime[site]) * 0.1));
 

@@ -87,6 +87,7 @@ namespace Landis.Extension.SocialClimateFire
             SiteVars.Initialize();
             InputParameterParser parser = new InputParameterParser();
             Parameters = Landis.Data.Load<IInputParameters>(dataFile, parser);
+            SiteVars.InitializeStandingDeadWood();
         }
 
         //---------------------------------------------------------------------
@@ -145,12 +146,24 @@ namespace Landis.Extension.SocialClimateFire
             if (PlugIn.ModelCore.CurrentTime > 0)
                 SiteVars.InitializeDisturbances();
 
+            if (SiteVars.HarvestTime != null)
+            {
+                foreach (ActiveSite site in PlugIn.ModelCore.Landscape)
+                {
+                    int timeSinceHarvest = PlugIn.ModelCore.CurrentTime - SiteVars.HarvestTime[site];
+                    if (timeSinceHarvest == 0 || timeSinceHarvest == 1)
+                        SiteVars.ResetStandingDeadWoodFineFuels(site);
+                }
+            }
+
+            if (PlugIn.ModelCore.CurrentTime > 0)
+                TransferStandingDeadWoodToFineFuels();
+
             SiteVars.Disturbed.ActiveSiteValues = false;
             SiteVars.Intensity.ActiveSiteValues = 0;
             SiteVars.SpreadProbability.ActiveSiteValues = 0.0;
             SiteVars.DayOfFire.ActiveSiteValues = 0;
             SiteVars.TypeOfIginition.ActiveSiteValues = 0;
-            SiteVars.StandingDeadWood.ActiveSiteValues = 0;
             SiteVars.BiomassKilled.ActiveSiteValues = 0;
             SiteVars.EventID.ActiveSiteValues = 0;
             SiteVars.siteLadderFuelBiomass.ActiveSiteValues = 0;  // clear values for a new year
@@ -364,6 +377,63 @@ namespace Landis.Extension.SocialClimateFire
         }
 
         //---------------------------------------------------------------------
+
+        private static void TransferStandingDeadWoodToFineFuels()
+        {
+            foreach (ActiveSite site in PlugIn.ModelCore.Landscape)
+            {
+                if (SiteVars.HarvestTime != null)
+                {
+                    int timeSinceHarvest = PlugIn.ModelCore.CurrentTime - SiteVars.HarvestTime[site];
+                    if (timeSinceHarvest >= 0 && timeSinceHarvest <= 1)
+                        continue;
+                }
+
+                double aggregateRemaining = 0.0;
+                Dictionary<ISpecies, Dictionary<int, double>> speciesPools =
+                    SiteVars.StandingDeadWoodPools[site];
+
+                if (speciesPools != null)
+                {
+                    foreach (KeyValuePair<ISpecies, Dictionary<int, double>> speciesPool in speciesPools)
+                    {
+                        double k = SpeciesData.StandingDeadWoodDecompositionRate[speciesPool.Key];
+                        List<int> yearKeys = new List<int>(speciesPool.Value.Keys);
+
+                        foreach (int killedAtYear in yearKeys)
+                        {
+                            double initialBiomass = speciesPool.Value[killedAtYear];
+                            int elapsedYears = PlugIn.ModelCore.CurrentTime - killedAtYear;
+
+                            if (elapsedYears <= 0)
+                            {
+                                aggregateRemaining += initialBiomass;
+                                continue;
+                            }
+
+                            double remainingBeforeYear = initialBiomass *
+                                Math.Exp(-k * (elapsedYears - 1));
+                            double remainingAfterYear = initialBiomass *
+                                Math.Exp(-k * elapsedYears);
+                            double transferredBiomass = remainingBeforeYear - remainingAfterYear;
+
+                            if (transferredBiomass > 0.0)
+                                SiteVars.AddFineFuels(site, transferredBiomass);
+
+                            aggregateRemaining += remainingAfterYear;
+
+                            if (remainingAfterYear <= 0.0001)
+                                speciesPool.Value.Remove(killedAtYear);
+                        }
+                    }
+                }
+
+                SiteVars.StandingDeadWood[site] = aggregateRemaining;
+            }
+        }
+
+        //---------------------------------------------------------------------
+
         // Ignites and Spreads a fire
         private static bool Ignite(IgnitionType ignitionType, ActiveSite site, int day, double fireWeatherIndex)
         {
@@ -643,7 +713,7 @@ namespace Landis.Extension.SocialClimateFire
                 {
                     if (site.IsActive)
                     {
-                        pixel.MapCode.Value = (int)SiteVars.FineFuels[site];
+                        pixel.MapCode.Value = (int)SiteVars.GetEffectiveFineFuels((ActiveSite)site);
                     }
                     else
                     {

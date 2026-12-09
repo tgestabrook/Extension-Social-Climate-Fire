@@ -72,6 +72,12 @@ namespace Landis.Extension.SocialClimateFire
                 ISpecies species = ReadSpecies(System.Convert.ToString(row["SpeciesCode"]));
                 parameters.AgeDBH[species] = System.Convert.ToDouble(row["AgeDBH"]);
                 parameters.MaximumBarkThickness[species] = System.Convert.ToDouble(row["MaximumBarkThickness"]);
+
+                double decompositionRate = System.Convert.ToDouble(row["StandingDeadWoodDecompositionRate"]);
+                if (decompositionRate < 0.0)
+                    throw new InputValueException(decompositionRate.ToString(),
+                        "StandingDeadWoodDecompositionRate must be >= 0.");
+                parameters.StandingDeadWoodDecompositionRate[species] = decompositionRate;
             }
 
             InputVar<string> humanIgnitionsMapFile = new InputVar<string>("AccidentalIgnitionsMap");

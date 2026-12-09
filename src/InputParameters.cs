@@ -16,6 +16,7 @@ namespace Landis.Extension.SocialClimateFire
         int Timestep{get;set;}
         Landis.Library.Parameters.Species.AuxParm<double> AgeDBH { get; }
         Landis.Library.Parameters.Species.AuxParm<double> MaximumBarkThickness { get; }
+        Landis.Library.Parameters.Species.AuxParm<double> StandingDeadWoodDecompositionRate { get; }
         string LighteningFireMap { get; set; }
         string RxFireMap { get; set; }
         string AccidentalFireMap { get; set; }
@@ -98,6 +99,7 @@ namespace Landis.Extension.SocialClimateFire
 
         private Landis.Library.Parameters.Species.AuxParm<double> ageDBH;
         private Landis.Library.Parameters.Species.AuxParm<double> maximumBarkThickness;
+        private Landis.Library.Parameters.Species.AuxParm<double> standingDeadWoodDecompositionRate;
         private string lighteningFireMap;
         private string accidentalFireMap;
         private string rxFireMap;
@@ -196,6 +198,11 @@ namespace Landis.Extension.SocialClimateFire
         {
             get { return maximumBarkThickness; }
             set { maximumBarkThickness = value; }
+        }
+        public Landis.Library.Parameters.Species.AuxParm<double> StandingDeadWoodDecompositionRate
+        {
+            get { return standingDeadWoodDecompositionRate; }
+            set { standingDeadWoodDecompositionRate = value; }
         }
         //---------------------------------------------------------------------
         public List<ISpecies> LadderFuelSpeciesList
@@ -855,7 +862,7 @@ namespace Landis.Extension.SocialClimateFire
             dynamicSuppression = new List<IDynamicSuppressionMap>();
             ageDBH = new Landis.Library.Parameters.Species.AuxParm<double>(speciesDataset);
             maximumBarkThickness = new Landis.Library.Parameters.Species.AuxParm<double>(speciesDataset);
-
+            standingDeadWoodDecompositionRate = new Landis.Library.Parameters.Species.AuxParm<double>(speciesDataset);
         }
         //---------------------------------------------------------------------
 
