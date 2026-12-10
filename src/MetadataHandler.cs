@@ -181,6 +181,18 @@ namespace Landis.Extension.SocialClimateFire
             };
             Extension.OutputMetadatas.Add(mapOut_biomass_mortality);
 
+            string[] harvestRemovedPaths = { @"social-climate-fire", "harvest-standing-dead-removed-{timestep}.tif" };
+            OutputMetadata mapOut_HarvestRemoved = new OutputMetadata()
+            {
+                Type = OutputType.Map,
+                Name = "HarvestRemovedStandingDeadWood",
+                FilePath = Path.Combine(harvestRemovedPaths),
+                Map_DataType = MapDataType.Continuous,
+                Map_Unit = FieldUnits.g_C_m2,
+                Visualize = true,
+            };
+            Extension.OutputMetadatas.Add(mapOut_HarvestRemoved);
+
 
             //---------------------------------------
             MetadataProvider mp = new MetadataProvider(Extension);

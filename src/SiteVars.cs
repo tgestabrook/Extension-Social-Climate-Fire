@@ -92,6 +92,8 @@ namespace Landis.Extension.SocialClimateFire
 
             PlugIn.ModelCore.RegisterSiteVar(SiteVars.Intensity, "Fire.Severity");
             PlugIn.ModelCore.RegisterSiteVar(SiteVars.TimeOfLastFire, "Fire.TimeOfLastEvent");
+
+            HarvestRemovedStandingDeadWood = PlugIn.ModelCore.Landscape.NewSiteVar<double>();
         }
 
         //---------------------------------------------------------------------
@@ -380,5 +382,20 @@ namespace Landis.Extension.SocialClimateFire
         {
             standingDeadWoodFineFuels[site] = 0.0;
         }
+
+        public static void ClearStandingDeadWood(ActiveSite site)
+        {
+            HarvestRemovedStandingDeadWood[site] += StandingDeadWood[site];
+
+            if (standingDeadWoodPools[site] != null)
+                standingDeadWoodPools[site].Clear();
+
+            StandingDeadWood[site] = 0.0;
+
+            foreach (ISiteVar<double> speciesStandingDead in standingDeadWoodBySpecies.Values)
+                speciesStandingDead[site] = 0.0;
+        }
+
+        public static ISiteVar<double> HarvestRemovedStandingDeadWood;
     }
 }

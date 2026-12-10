@@ -143,6 +143,8 @@ namespace Landis.Extension.SocialClimateFire
         public override void Run()
         {
             burningSites.Clear();
+            SiteVars.HarvestRemovedStandingDeadWood.ActiveSiteValues = 0.0;
+
             if (PlugIn.ModelCore.CurrentTime > 0)
                 SiteVars.InitializeDisturbances();
 
@@ -150,9 +152,18 @@ namespace Landis.Extension.SocialClimateFire
             {
                 foreach (ActiveSite site in PlugIn.ModelCore.Landscape)
                 {
-                    int timeSinceHarvest = PlugIn.ModelCore.CurrentTime - SiteVars.HarvestTime[site];
-                    if (timeSinceHarvest == 0 || timeSinceHarvest == 1)
+                    int harvestTime = SiteVars.HarvestTime[site];
+                    int timeSinceHarvest = PlugIn.ModelCore.CurrentTime - harvestTime;
+
+                    if (harvestTime > 0 && timeSinceHarvest >= 0 && timeSinceHarvest <= 1)
+                    {
+                        SiteVars.ClearStandingDeadWood(site);
                         SiteVars.ResetStandingDeadWoodFineFuels(site);
+                    }
+                    else if (harvestTime > 0 && timeSinceHarvest == 1)
+                    {
+                        SiteVars.ResetStandingDeadWoodFineFuels(site);
+                    }
                 }
             }
 
@@ -827,7 +838,23 @@ namespace Landis.Extension.SocialClimateFire
                     }
                 }
             }
-            
+
+            string[] harvestRemovedPaths = { "social-climate-fire", "harvest-standing-dead-removed-{timestep}.tif" };
+            path = MapNames.ReplaceTemplateVars(Path.Combine(harvestRemovedPaths), currentTime);
+
+            using (IOutputRaster<IntPixel> outputRaster = modelCore.CreateRaster<IntPixel>(path, modelCore.Landscape.Dimensions))
+            {
+                IntPixel pixel = outputRaster.BufferPixel;
+                foreach (Site site in PlugIn.ModelCore.Landscape.AllSites)
+                {
+                    if (site.IsActive)
+                        pixel.MapCode.Value = (int)(System.Math.Max(0.0, SiteVars.HarvestRemovedStandingDeadWood[site]) + 0.5);
+                    else
+                        pixel.MapCode.Value = 0;
+
+                    outputRaster.WriteBufferPixel();
+                }
+            }
         }
 
         //---------------------------------------------------------------------
