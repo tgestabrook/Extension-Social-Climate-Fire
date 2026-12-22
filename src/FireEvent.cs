@@ -228,7 +228,6 @@ namespace Landis.Extension.SocialClimateFire
                     List<ActiveSite> neighborsCardinal = Get4CardinalActiveNeighbors(targetSite);
                     List<ActiveSite> allNeighbors = GetAllNeighbors(sourceSite, false);
                     PlugIn.burningSites.Add(sourceSite);
-                    //neighbors.RemoveAll(neighbor => SiteVars.Disturbed[neighbor]);
 
                     foreach (ActiveSite neighborSite in neighborsCardinal)
                     {
@@ -311,15 +310,15 @@ namespace Landis.Extension.SocialClimateFire
 
         private void CalculateDNBR(ActiveSite site)
         {
-            double fineFuelPercent = 0.0;
-            try
-            {
-                fineFuelPercent = Math.Min(SiteVars.GetEffectiveFineFuels(site) / PlugIn.Parameters.MaxFineFuels, 1.0);
-            }
-            catch
-            {
-                PlugIn.ModelCore.UI.WriteLine("NOTE: FINE FUELS NOT OPERATIONAL.  DEFAULT IS ZERO.");
-            }
+            double fineFuelPercent = Math.Min(SiteVars.FineFuels[site] / PlugIn.Parameters.MaxFineFuels, 1.0); ;
+            //try
+            //{
+            //    fineFuelPercent = Math.Min(SiteVars.FineFuels[site] / PlugIn.Parameters.MaxFineFuels, 1.0);
+            //}
+            //catch
+            //{
+            //    PlugIn.ModelCore.UI.WriteLine("NOTE: FINE FUELS NOT OPERATIONAL.  DEFAULT IS ZERO.");
+            //}
 
             // LADDER FUELS ************************
             double ladderFuelBiomass = 0.0;
@@ -348,8 +347,6 @@ namespace Landis.Extension.SocialClimateFire
                 SiteVars.PotentialEvapotranspiration[site] = Previous_Year_PET;
             }
                 
-
-            //double WaterDeficit = SiteVars.ClimaticWaterDeficit[site];
             double WaterDeficit = 0.0;
             if (SiteVars.ClimaticWaterDeficit[site] > 0)
                 WaterDeficit = SiteVars.ClimaticWaterDeficit[site];
@@ -496,20 +493,24 @@ namespace Landis.Extension.SocialClimateFire
 
             SiteVars.Disturbed[site] = true;  // set to true, regardless of whether fire burns; this prevents endless checking of the same site.
 
-            double fineFuelPercent = 0.0;
-            double fineFuelPercent_harvest = 1.0;
-            try
-            {
-                fineFuelPercent = Math.Min(SiteVars.GetEffectiveFineFuels(site) / PlugIn.Parameters.MaxFineFuels, 1.0);
-                if (SiteVars.HarvestTime != null && SiteVars.HarvestTime[site] > PlugIn.ModelCore.CurrentTime)
-                    fineFuelPercent_harvest = (System.Math.Min(1.0, (double)(PlugIn.ModelCore.CurrentTime - SiteVars.HarvestTime[site]) * 0.1));
+            double fineFuelPercent = Math.Min(SiteVars.FineFuels[site] / PlugIn.Parameters.MaxFineFuels, 1.0); 
+            
+            // This block of code was intended for the case when Age-only succession was active.
+            // This extension has been retired.
 
-                fineFuelPercent = Math.Min(fineFuelPercent, fineFuelPercent_harvest);
-            }
-            catch
-            {
-                PlugIn.ModelCore.UI.WriteLine("NOTE: FINE FUELS NOT OPERATIONAL.  DEFAULT IS ZERO.");
-            }
+            //double fineFuelPercent_harvest = 1.0;
+            //try
+            //{
+            //    fineFuelPercent = Math.Min(SiteVars.FineFuels[site] / PlugIn.Parameters.MaxFineFuels, 1.0);
+            //    if (SiteVars.HarvestTime != null && SiteVars.HarvestTime[site] > PlugIn.ModelCore.CurrentTime)
+            //        fineFuelPercent_harvest = (System.Math.Min(1.0, (double)(PlugIn.ModelCore.CurrentTime - SiteVars.HarvestTime[site]) * 0.1));
+
+            //    fineFuelPercent = Math.Min(fineFuelPercent, fineFuelPercent_harvest);
+            //}
+            //catch
+            //{
+            //    PlugIn.ModelCore.UI.WriteLine("NOTE: FINE FUELS NOT OPERATIONAL.  DEFAULT IS ZERO.");
+            //}
 
             // LADDER FUELS ************************
             double ladderFuelBiomass = 0.0;
